@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Silk &amp; Steel: Deep Mining</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{height:100%;background:#000;color:#fff;font:13px ui-monospace,monospace;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;pointer-events:none;text-shadow:1px 1px 0 #000}
+#top{left:10px;top:10px;font-size:14px;line-height:1.5}#top b{color:#7CFC00}
+#tl{left:0;right:0;top:12px;text-align:center;font-size:13px;color:#ffe9a8}
+#cross{left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #fff8;border-radius:50%}
+#hot{left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:4px}
+.sl{width:52px;background:#000a;border:2px solid #555;padding:3px;text-align:center;font-size:11px}.sl span{font-size:18px;display:block}
+#log{left:10px;bottom:84px;font-size:11px;color:#ffe9a8;max-width:60%}
+#toasts{right:10px;top:50px;font-size:12px;text-align:right}#toasts div{background:#000b;border-left:3px solid #ffd56b;padding:5px 8px;margin-bottom:4px}
+.btn{position:absolute;background:#000a;border:2px solid #aaa;color:#fff;font:bold 14px ui-monospace,monospace;padding:10px 14px}
+#mb{right:16px;bottom:90px;width:84px;height:84px;border-radius:50%;font-size:34px;background:#2f8cff99}
+#jb{right:110px;bottom:70px;width:60px;height:60px;border-radius:50%;font-size:22px}
+#menub{right:10px;top:10px;padding:6px 10px}#pfb{right:64px;top:10px;padding:6px 10px}
+#ov{position:absolute;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;overflow:auto;z-index:9}
+#ov h1{font-size:30px;letter-spacing:.12em;text-transform:uppercase;text-shadow:3px 3px 0 #333}#ov h1 small{display:block;font-size:11px;letter-spacing:.3em;color:#7CFC00}
+#ov button{width:min(320px,90%);background:#6b6b6b;border:2px solid #222;border-top-color:#aaa;border-left-color:#aaa;color:#fff;font:bold 14px ui-monospace,monospace;padding:10px}
+#ov button:active{background:#2f8cff}
+.row{width:min(420px,95%);background:#1118;border-left:3px solid #7CFC00;padding:6px 8px;font-size:12px;text-align:left;line-height:1.4}
+.up{color:#7CFC00}.dn{color:#ff6b6b}
+</style></head><body>
+<script>window.addEventListener('error',function(e){var d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;background:#7f1d1dee;color:#fff;font:11px monospace;padding:6px;max-height:30%;overflow:auto;white-space:pre-wrap';document.body.appendChild(d)}if(d.textContent.length<700)d.textContent+=(e.message||'error')+' @'+(e.lineno||'')+':'+(e.colno||'')+'\n'})</script>
+<canvas id="g"></canvas>
+<div class="hud" id="top"></div><div class="hud" id="tl"></div><div class="hud" id="cross"></div><div class="hud" id="hot"></div><div class="hud" id="log"></div><div class="hud" id="toasts"></div>
+<button class="btn" id="pfb">📊</button><button class="btn" id="menub">☰</button><button class="btn" id="jb">▲</button><button class="btn" id="mb">⛏</button>
+<div id="ov"></div>
+<script src="lib/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const W=30,D=30,H=20,ix=(x,y,z)=>x+z*W+y*W*D;let B=new Uint8Array(W*D*H);
+const AS=[['Gold',2340,'🪙'],['Oil',78.6,'🛢️'],['Tech',175.2,'💾'],['Energy',92.1,'⚡'],['Food',48.75,'🌾']];
+const TY=[null,{n:'Grass',c:'#5da648',a:4,h:.3},{n:'Dirt',c:'#7a5232',a:4,h:.3},{n:'Stone',c:'#7d8189',a:2,h:.45},{n:'Coal',c:'#7d8189',s:'#16181c',a:1,h:.55},{n:'Gold ore',c:'#7d8189',s:'#f5c542',a:0,h:.7},{n:'Diamond ore',c:'#7d8189',s:'#38e0ff',a:2,h:.9,m:4},{n:'Redstone ore',c:'#7d8189',s:'#e0312d',a:3,h:.55},{n:'TNT',c:'#c0392b',s:'#ffffff',a:-1,h:.3},{n:'Bedrock',c:'#2b2b2f',h:99}];
+const GUIDE=[['Grass, dirt','Food','farm yields'],['Stone','Tech','a basket of tech stocks'],['Coal ore','Oil','crude and fuel'],['Gold ore','Gold','bullion'],['Redstone ore','Energy','power and grid'],['Diamond ore','Tech x4','rare, 4x purchase'],['TNT','Random','blows up everything nearby']];
+let st={cash:100,hold:[0,0,0,0,0],cost:[0,0,0,0,0],blocks:0,ach:{},mute:false};try{const d=JSON.parse(localStorage.getItem('ss_mine')||'null');if(d)st=Object.assign(st,d)}catch(e){}
+const save=()=>{try{localStorage.setItem('ss_mine',JSON.stringify(st))}catch(e){}};
+let price=AS.map(a=>a[1]),paused=true,mining=false,jump=false,stick=null,lk=null,yaw=0,pitch=0,vy=0,ground=false,AC0=null;
+const P={x:15.5,y:6,z:15.5};
+function snd(f,d){if(st.mute)return;try{AC0=AC0||new(window.AudioContext||window.webkitAudioContext)();if(AC0.resume)AC0.resume();const o=AC0.createOscillator(),g=AC0.createGain(),t=AC0.currentTime;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC0.destination);o.start(t);o.stop(t+d)}catch(e){}}
+/* world */
+function gen(){const sd0=Date.now()%9973;B.fill(0);let s=sd0+7;const rn=()=>(s=s*16807%2147483647)/2147483647;
+ for(let x=0;x<W;x++)for(let z=0;z<D;z++){const hh=12+Math.round(Math.sin(x*.3)*1.5+Math.cos(z*.25)*1.5);for(let y=0;y<=hh;y++){let t=y==hh?1:y>hh-3?2:3;if(t==3){const r=rn();t=y==0?9:r<.06?4:r<.085?5:r<.11?7:r<.12?6:r<.128?8:3}B[ix(x,y,z)]=t}}
+ for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let y=6;y<=8;y++)B[ix(15+dx,y,15+dz)]=0;
+ P.x=15.5;P.y=6;P.z=15.5;vy=0;yaw=0;pitch=0}
+const sol=(x,y,z)=>x<0||z<0||x>=W||z>=D||y<0?true:y>=H?false:B[ix(x,y,z)]>0;
+const coll=(px,py,pz)=>{for(const dx of[-.3,.3])for(const dz of[-.3,.3])for(const dy of[.05,.9,1.7])if(sol(Math.floor(px+dx),Math.floor(py+dy),Math.floor(pz+dz)))return true;return false};
+/* render */
+const ren=new THREE.WebGLRenderer({canvas:$('g')});ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scn=new THREE.Scene();scn.background=new THREE.Color('#05070a');scn.fog=new THREE.Fog('#05070a',6,26);
+const cam=new THREE.PerspectiveCamera(75,1,.1,100);cam.rotation.order='YXZ';scn.add(new THREE.AmbientLight(0xffffff,.35));cam.add(new THREE.PointLight(0xffe0a8,1.3,16));scn.add(cam);
+function rs(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
+function tex(base,spk,n){const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,16,16);for(let i=0;i<36;i++){x.fillStyle='rgba(0,0,0,.13)';x.fillRect(Math.random()*15|0,Math.random()*15|0,2,2)}if(spk)for(let i=0;i<n;i++){x.fillStyle=spk;x.fillRect(Math.random()*13|0,Math.random()*13|0,3,3)}const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t}
+const MAX=7000,geo=new THREE.BoxGeometry(1,1,1),ms=[];
+TY.forEach((t,i)=>{if(!t)return;const m=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({map:tex(t.c,t.s,i==8?10:9)}),MAX);m.frustumCulled=false;m.count=0;scn.add(m);ms[i]=m});
+function rebuild(){const cnt=new Array(10).fill(0),d=new THREE.Object3D();for(let y=0;y<H;y++)for(let z=0;z<D;z++)for(let x=0;x<W;x++){const t=B[ix(x,y,z)];if(!t)continue;if(!(sol(x+1,y,z)&&sol(x-1,y,z)&&sol(x,y+1,z)&&sol(x,y-1,z)&&sol(x,y,z+1)&&sol(x,y,z-1))&&cnt[t]<MAX){d.position.set(x+.5,y+.5,z+.5);d.updateMatrix();ms[t].setMatrixAt(cnt[t]++,d.matrix)}}
+ ms.forEach((m,i)=>{if(m){m.count=cnt[i];m.instanceMatrix.needsUpdate=true}})}
+const hl=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02,1.02,1.02)),new THREE.LineBasicMaterial({color:0xffffff}));hl.visible=false;scn.add(hl);
+const crack=new THREE.Mesh(new THREE.BoxGeometry(1.03,1.03,1.03),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0}));scn.add(crack);
+function look(){const d=new THREE.Vector3();cam.getWorldDirection(d);const o=cam.position;for(let s=0;s<5.5;s+=.05){const x=Math.floor(o.x+d.x*s),y=Math.floor(o.y+d.y*s),z=Math.floor(o.z+d.z*s);if(x>=0&&z>=0&&x<W&&z<D&&y>=0&&y<H&&B[ix(x,y,z)])return[x,y,z]}return null}
+/* economy */
+const nw=()=>st.cash+st.hold.reduce((s,h,i)=>s+h*price[i],0),f$=v=>'$'+(v>=1000?Math.round(v).toLocaleString('en-US'):v.toFixed(2));
+const ACH={first:'First Block',dia:'Diamond Hands',boom:'Boom!',hot:'Full Hotbar',whale:'Whale Watching'};
+function A(k){if(st.ach[k])return;st.ach[k]=1;toast('🏆 Advancement: '+ACH[k]);save()}
+function toast(m){const e=document.createElement('div');e.textContent=m;$('toasts').appendChild(e);setTimeout(()=>e.remove(),3200)}
+let logs=[];function logL(m){logs.push(m);if(logs.length>4)logs.shift();$('log').innerHTML=logs.join('<br>')}
+function buy(t){const i=TY[t],a=i.a<0?(Math.random()*5|0):i.a;if(st.cash<.25){toast('Out of cash: open ☰ to refill or sell holdings');return false}st.cash-=.25;st.hold[a]+=.25/price[a]*(i.m||1);st.cost[a]+=.25;st.blocks++;if(st.blocks%4==1)logL('Bought $0.25 of '+AS[a][0]+' ('+i.n+') at '+f$(price[a]));return true}
+function breakB(x,y,z){const t=B[ix(x,y,z)];if(!t||t==9)return;if(!buy(t)){mining=false;return}B[ix(x,y,z)]=0;snd(t==8?90:300+Math.random()*80,.06);
+ A('first');if(t==6)A('dia');if(t==8)A('boom');if(st.hold.every(h=>h>0))A('hot');
+ if(t==8){let n=0;for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)for(let dz=-2;dz<=2;dz++){if(dx*dx+dy*dy+dz*dz>5)continue;const X=x+dx,Y=y+dy,Z=z+dz;if(X<0||Z<0||X>=W||Z>=D||Y<1||Y>=H)continue;const q=B[ix(X,Y,Z)];if(q&&q!=9){buy(q);B[ix(X,Y,Z)]=0;n++}}toast('💥 Boom! '+n+' blocks')}
+ rebuild();hud()}
+function hud(){const n=nw();$('top').innerHTML='Cash <b>'+f$(st.cash)+'</b><br>Net worth '+f$(n)+' <span class="'+(n>=100?'up':'dn')+'">('+(n>=100?'+':'')+(n-100).toFixed(2)+')</span><br>'+st.blocks+' blocks mined';if(n>=110)A('whale');
+ $('hot').innerHTML=AS.map((a,i)=>'<div class="sl"><span>'+a[2]+'</span>'+(st.hold[i]>0?(+st.hold[i].toFixed(st.hold[i]<1?3:2))+'<br>'+f$(st.hold[i]*price[i]):'-')+'</div>').join('')}
+setInterval(()=>{AS.forEach((a,i)=>{price[i]=Math.max(a[1]*.4,price[i]*(1+(Math.random()-.5)*.03+(a[1]-price[i])/a[1]*.01))});if(Math.random()<.06){const i=Math.random()*5|0,up=Math.random()<.5,x=3+Math.random()*7;price[i]*=1+(up?x:-x)/100;toast((up?'▲ ':'▼ ')+AS[i][0]+' '+(up?'surges ':'drops ')+x.toFixed(1)+'%')}hud()},1000);setInterval(save,4000);
+/* movement */
+let tk='',mp=0;
+function step(dt){let mx=0,mz=0;if(stick){const f=-stick.dy,s=stick.dx;mx=-Math.sin(yaw)*f+Math.cos(yaw)*s;mz=-Math.cos(yaw)*f-Math.sin(yaw)*s}
+ const sp=5*dt,nx=P.x+mx*sp;if(!coll(nx,P.y,P.z))P.x=nx;const nz=P.z+mz*sp;if(!coll(P.x,P.y,nz))P.z=nz;
+ vy-=24*dt;const ny=P.y+vy*dt;if(coll(P.x,ny,P.z)){if(vy<0)ground=true;vy=0}else{P.y=ny;ground=false}
+ if(jump&&ground){vy=8;ground=false}
+ cam.position.set(P.x,P.y+1.6,P.z);cam.rotation.y=yaw;cam.rotation.x=pitch;
+ const t=look();if(t){hl.visible=true;hl.position.set(t[0]+.5,t[1]+.5,t[2]+.5);crack.position.copy(hl.position);const k=t.join();if(k!=tk){tk=k;mp=0}const bt=B[ix(t[0],t[1],t[2])];$('tl').textContent=TY[bt].n;
+  if(mining){mp+=dt/TY[bt].h;crack.material.opacity=Math.min(.7,mp*.7);if(mp>=1){mp=0;crack.material.opacity=0;breakB(t[0],t[1],t[2])}}else{mp=0;crack.material.opacity=0}}
+ else{hl.visible=false;crack.material.opacity=0;tk='';mp=0;$('tl').textContent=''}}
+let last=performance.now();function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(!paused)step(dt);ren.render(scn,cam);requestAnimationFrame(loop)}
+/* touch */
+const cv=$('g');
+cv.addEventListener('pointerdown',e=>{if(paused)return;try{cv.setPointerCapture(e.pointerId)}catch(x){}if(e.clientX<innerWidth/2&&!stick)stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};else if(!lk)lk={id:e.pointerId,x:e.clientX,y:e.clientY}});
+cv.addEventListener('pointermove',e=>{if(stick&&stick.id==e.pointerId){stick.dx=Math.max(-1,Math.min(1,(e.clientX-stick.x)/55));stick.dy=Math.max(-1,Math.min(1,(e.clientY-stick.y)/55))}else if(lk&&lk.id==e.pointerId){yaw-=(e.clientX-lk.x)*.006;pitch=Math.max(-1.45,Math.min(1.45,pitch-(e.clientY-lk.y)*.005));lk.x=e.clientX;lk.y=e.clientY}});
+const up=e=>{if(stick&&stick.id==e.pointerId)stick=null;if(lk&&lk.id==e.pointerId)lk=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+const hold=(id,f)=>{const b=$(id);b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId)}catch(x){}f(1)});['pointerup','pointercancel','lostpointercapture'].forEach(v=>b.addEventListener(v,()=>f(0)))};
+hold('mb',v=>mining=!!v);hold('jb',v=>jump=!!v);
+/* menus */
+function show(m){const o=$('ov');paused=true;o.style.display='flex';mining=false;stick=lk=null;let h='';
+ const B2=(k,t)=>'<button data-m="'+k+'">'+t+'</button>';
+ if(m=='start')h='<h1>Deep Mining<small>SILK &amp; STEEL · DEMO, PLAY MONEY</small></h1>'+B2('go','Start Mining')+B2('guide','Ore Guide')+B2('snd','Sound: '+(st.mute?'OFF':'ON'))+B2('map','Back to War Map');
+ else if(m=='guide')h='<h1 style="font-size:20px">Ore Guide</h1><div class="row">Every block you break buys $0.25 of something.</div>'+GUIDE.map(g=>'<div class="row"><b>'+g[0]+'</b> → '+g[1]+'<br>'+g[2]+'</div>').join('')+B2('back','Done');
+ else if(m=='menu')h='<h1 style="font-size:20px">Game Menu</h1>'+B2('resume','Back to Game')+B2('guide','Ore Guide')+B2('pf','Portfolio')+B2('snd','Sound: '+(st.mute?'OFF':'ON'))+B2('refill','Refill Cash')+B2('new','New World')+B2('map','Back to War Map');
+ else if(m=='pf'){const n=nw();h='<h1 style="font-size:20px">Portfolio</h1><div class="row">Cash '+f$(st.cash)+' · Net worth '+f$(n)+' · <span class="'+(n>=100?'up':'dn')+'">'+(n>=100?'+':'')+(n-100).toFixed(2)+'</span></div>'+AS.map((a,i)=>{const v=st.hold[i]*price[i],q=v-st.cost[i];return'<div class="row">'+a[2]+' <b>'+a[0]+'</b> '+(+st.hold[i].toFixed(3))+' × '+f$(price[i])+' = '+f$(v)+' <span class="'+(q>=0?'up':'dn')+'">'+(st.cost[i]>0?(q>=0?'+':'')+q.toFixed(2):'')+'</span></div>'+(st.hold[i]>0?B2('s'+i,'Sell '+a[0]):'')}).join('')+B2('sall','Sell everything')+B2('resume','Back to Game')}
+ o.innerHTML=h;o.dataset.screen=m}
+$('ov').addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.m;if(!k)return;const sc=$('ov').dataset.screen;snd(400,.05);
+ if(k=='go'){gen();rebuild();hud();hide()}else if(k=='guide')show('guide');else if(k=='back')show(sc=='guide'&&st.blocks>0&&$('ov').dataset.from=='menu'?'menu':'start');
+ else if(k=='resume')hide();else if(k=='pf')show('pf');else if(k=='snd'){st.mute=!st.mute;save();show(sc)}
+ else if(k=='refill'){st.cash=100;toast('Cash refilled to $100');save();hide()}else if(k=='new'){gen();rebuild();hide()}else if(k=='map')location.href='index.html';
+ else if(k=='sall'){for(let i=0;i<5;i++){st.cash+=st.hold[i]*price[i];st.hold[i]=0;st.cost[i]=0}save();show('pf')}
+ else if(k[0]=='s'&&k.length==2){const i=+k[1];st.cash+=st.hold[i]*price[i];st.hold[i]=0;st.cost[i]=0;save();show('pf')}
+ hud()});
+function hide(){$('ov').style.display='none';paused=false;last=performance.now()}
+$('menub').addEventListener('click',()=>{$('ov').dataset.from='menu';show('menu')});$('pfb').addEventListener('click',()=>show('pf'));
+gen();rebuild();hud();show('start');requestAnimationFrame(loop);
+</script></body></html>
