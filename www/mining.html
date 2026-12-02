@@ -6,11 +6,11 @@ html,body{height:100%;background:#000;color:#fff;font:13px ui-monospace,monospac
 canvas{display:block;width:100%;height:100%}
 .hud{position:absolute;pointer-events:none;text-shadow:1px 1px 0 #000}
 #top{left:10px;top:10px;font-size:14px;line-height:1.5}#top b{color:#7CFC00}
-#tl{left:0;right:0;top:12px;text-align:center;font-size:13px;color:#ffe9a8}
+#tl{left:0;right:0;top:64px;text-align:center;font-size:12px;color:#ffe9a8}
 #cross{left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #fff8;border-radius:50%}
-#hot{left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:4px}
+#hot{left:50%;bottom:58px;transform:translateX(-50%);display:flex;gap:4px}
 .sl{width:52px;background:#000a;border:2px solid #555;padding:3px;text-align:center;font-size:11px}.sl span{font-size:18px;display:block}
-#log{left:10px;bottom:84px;font-size:11px;color:#ffe9a8;max-width:60%}
+#log{left:10px;bottom:130px;font-size:11px;color:#ffe9a8;max-width:60%}
 #toasts{right:10px;top:50px;font-size:12px;text-align:right}#toasts div{background:#000b;border-left:3px solid #ffd56b;padding:5px 8px;margin-bottom:4px}
 .btn{position:absolute;background:#000a;border:2px solid #aaa;color:#fff;font:bold 14px ui-monospace,monospace;padding:10px 14px}
 #mb{right:16px;bottom:90px;width:84px;height:84px;border-radius:50%;font-size:34px;background:#2f8cff99}
@@ -82,7 +82,7 @@ function step(dt){let mx=0,mz=0;if(stick){const f=-stick.dy,s=stick.dx;mx=-Math.
  if(jump&&ground){vy=8;ground=false}
  cam.position.set(P.x,P.y+1.6,P.z);cam.rotation.y=yaw;cam.rotation.x=pitch;
  const t=look();if(t){hl.visible=true;hl.position.set(t[0]+.5,t[1]+.5,t[2]+.5);crack.position.copy(hl.position);const k=t.join();if(k!=tk){tk=k;mp=0}const bt=B[ix(t[0],t[1],t[2])];$('tl').textContent=TY[bt].n;
-  if(mining){mp+=dt/TY[bt].h;crack.material.opacity=Math.min(.7,mp*.7);if(mp>=1){mp=0;crack.material.opacity=0;breakB(t[0],t[1],t[2])}}else{mp=0;crack.material.opacity=0}}
+  if(mining){mp+=dt/TY[bt].h;crack.material.opacity=Math.min(.7,mp*.7);if(mp>=1){mp=0;crack.material.opacity=0;breakB(t[0],t[1],t[2])}}else{mp=Math.max(0,mp-dt*.6);crack.material.opacity=Math.min(.7,mp*.7)}}
  else{hl.visible=false;crack.material.opacity=0;tk='';mp=0;$('tl').textContent=''}}
 let last=performance.now();function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(!paused)step(dt);ren.render(scn,cam);requestAnimationFrame(loop)}
 /* touch */
@@ -90,8 +90,9 @@ const cv=$('g');
 cv.addEventListener('pointerdown',e=>{if(paused)return;try{cv.setPointerCapture(e.pointerId)}catch(x){}if(e.clientX<innerWidth/2&&!stick)stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};else if(!lk)lk={id:e.pointerId,x:e.clientX,y:e.clientY}});
 cv.addEventListener('pointermove',e=>{if(stick&&stick.id==e.pointerId){stick.dx=Math.max(-1,Math.min(1,(e.clientX-stick.x)/55));stick.dy=Math.max(-1,Math.min(1,(e.clientY-stick.y)/55))}else if(lk&&lk.id==e.pointerId){yaw-=(e.clientX-lk.x)*.006;pitch=Math.max(-1.45,Math.min(1.45,pitch-(e.clientY-lk.y)*.005));lk.x=e.clientX;lk.y=e.clientY}});
 const up=e=>{if(stick&&stick.id==e.pointerId)stick=null;if(lk&&lk.id==e.pointerId)lk=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-const hold=(id,f)=>{const b=$(id);b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId)}catch(x){}f(1)});['pointerup','pointercancel','lostpointercapture'].forEach(v=>b.addEventListener(v,()=>f(0)))};
-hold('mb',v=>mining=!!v);hold('jb',v=>jump=!!v);
+const mb=$('mb'),jb=$('jb');mb.addEventListener('pointerdown',e=>{e.preventDefault();mining=true;mp+=.55});jb.addEventListener('pointerdown',e=>{e.preventDefault();jump=true});
+addEventListener('pointerup',()=>{mining=false;jump=false});addEventListener('pointercancel',()=>{mining=false;jump=false});addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.code=='Space')jump=true;if(e.code=='KeyF')mining=true});addEventListener('keyup',()=>{mining=false;jump=false});
 /* menus */
 function show(m){const o=$('ov');paused=true;o.style.display='flex';mining=false;stick=lk=null;let h='';
  const B2=(k,t)=>'<button data-m="'+k+'">'+t+'</button>';

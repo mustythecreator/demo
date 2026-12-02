@@ -48,6 +48,13 @@ button{border-radius:2px;text-transform:uppercase;letter-spacing:.06em}
 #cw.fp #top,#cw.fp #obj,#cw.fp #news,#cw.fp #bar,#cw.fp #act,#cw.fp #tip{display:none!important}
 #tip{left:10px;right:10px;top:96px;display:none;align-items:center;gap:8px;font-size:11px;color:#cfe0f2}#tip span{flex:1}
 #toast{position:absolute;top:140px;left:50%;transform:translateX(-50%);display:none;background:#241c08f2;border:1px solid #ffd56b;padding:8px 14px;color:#ffd56b;font-weight:700;font-size:12px;z-index:6;max-width:92%;text-align:center}
+@media(max-width:560px){
+#top{padding:6px 8px;gap:8px}.st b{font-size:13px}.st small{font-size:8px}#clock{font-size:10px}#top button{padding:5px 7px;font-size:11px}
+#obj{top:44px;flex-wrap:nowrap;gap:4px;overflow:hidden}.ch{font-size:8px;padding:3px 5px;white-space:nowrap}
+#tip{top:68px;font-size:10px}#news{bottom:100px;font-size:10px;padding:3px 6px}
+#bar{left:6px;right:6px;bottom:6px;gap:4px;padding:5px}#sel{font-size:10px}#sel i{font-size:9px}#bar button{padding:5px 1px;font-size:9px}#bar button small{font-size:8px}
+#act{bottom:112px;font-size:10px}#side{height:30%}.ar{font-size:10px;padding:3px 5px}.mh{font-size:12px;margin-bottom:3px}.bc{display:none}.qs button{padding:4px 0}.bs button{padding:7px 0}
+}
 </style></head><body>
 <script>window.addEventListener('error',function(e){var d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;background:#7f1d1dee;color:#fff;font:11px monospace;padding:6px;max-height:30%;overflow:auto;white-space:pre-wrap';document.body.appendChild(d)}if(d.textContent.length<700)d.textContent+=(e.message||'error')+' @'+(e.lineno||'')+':'+(e.colno||'')+'\n'})</script>
 <div id="app"><div id="cw"><canvas id="g"></canvas>
@@ -209,7 +216,7 @@ function load(){try{const d=JSON.parse(localStorage.getItem('ss_save')||'null');
 function hud(){chk();const inc=tiles.reduce((s,t)=>s+(t.o===0?(t.dev?24:8):0),0),g=goals();
  $('cash').textContent=f$(cash);$('nw').textContent=f$(nw());const pl=nw()-10000;$('inc').textContent=(pl>=0?'+':'-')+f$(Math.abs(pl));$('inc').className=pl>=0?'up':'dn';
  const m=Math.floor(time%120/120*1440);$('clock').textContent='DAY '+(Math.floor(time/120)+1)+'  '+String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
- $('obj').innerHTML=''+[['Net worth $15,000',g[0]],['Own 10 territories ('+owned()+')',g[1]],['Capture an enemy base',g[2]]].map(o=>'<span class="ch'+(o[1]?' ok':'')+'">'+(o[1]?'✔ ':'◇ ')+o[0]+'</span>').join('');
+ $('obj').innerHTML=''+[['$15k worth',g[0]],['10 tiles ('+owned()+')',g[1]],['Enemy base',g[2]]].map(o=>'<span class="ch'+(o[1]?' ok':'')+'">'+(o[1]?'✔ ':'◇ ')+o[0]+'</span>').join('');
  $('news').innerHTML=news.slice(-1).map(n=>'<div class="'+n[1]+'">'+n[0]+'</div>').join('');
  $('sel').innerHTML=sel?'<b>'+(sel.cap>=0?F[sel.cap].n+' HQ':'Tile')+'</b> · '+AS0[sel.res][3]+' '+AS0[sel.res][0]+' · 🪖 '+sel.tr+' · $'+sel.w+(sel.dev?' · ★ dev':'')+(sel.arm?' · 🛡 armour':'')+(sel.rec?' · 📡 recon':'')+(sel.sv?' · '+['poor','average','RICH'][sel.rsv]+' reserves':'')+'<i>'+(sel.o===0?'Tap a neighbour to move or attack':'Not yours: select a blue tile first')+'</i>':'<b>Select a blue tile</b><i>Then tap a neighbour to move or attack</i>';
  {const bd=document.querySelector('[data-a=dep]'),bv=document.querySelector('[data-a=dev]'),mine=sel&&sel.o===0;bd.className=mine&&(A[4].h>=8||cash>=400)?'go':'';bv.className=mine&&!sel.dev&&(A[2].h>=5||cash>=800)?'go':'';document.querySelector('[data-a=arm]').className=mine&&!sel.arm&&(A[1].h>=4||cash>=600)?'go':'';document.querySelector('[data-a=rec]').className=mine&&!sel.rec&&(A[2].h>=2||cash>=300)?'go':''}
