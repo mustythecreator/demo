@@ -40,6 +40,8 @@ const save=()=>{try{localStorage.setItem('ss_mine',JSON.stringify(st))}catch(e){
 let price=AS.map(a=>a[1]),paused=true,mining=false,jump=false,stick=null,lk=null,yaw=0,pitch=0,vy=0,ground=false,AC0=null;
 const P={x:15.5,y:6,z:15.5};
 function snd(f,d){if(st.mute)return;try{AC0=AC0||new(window.AudioContext||window.webkitAudioContext)();if(AC0.resume)AC0.resume();const o=AC0.createOscillator(),g=AC0.createGain(),t=AC0.currentTime;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC0.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function nz(d,v,f){if(st.mute)return;try{AC0=AC0||new(window.AudioContext||window.webkitAudioContext)();if(AC0.resume)AC0.resume();const n=AC0.sampleRate*d|0,b=AC0.createBuffer(1,n,AC0.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const s=AC0.createBufferSource(),fl=AC0.createBiquadFilter(),g=AC0.createGain();s.buffer=b;fl.type='lowpass';fl.frequency.value=f||800;g.gain.value=v||.2;s.connect(fl);fl.connect(g);g.connect(AC0.destination);s.start()}catch(e){}}
+let AMB=null;function ambient(on){try{if(!on){if(AMB){AMB.o.stop();AMB.o2.stop();AMB.l.stop();AMB=null}return}if(st.mute||AMB)return;AC0=AC0||new(window.AudioContext||window.webkitAudioContext)();if(AC0.resume)AC0.resume();const o=AC0.createOscillator(),o2=AC0.createOscillator(),g=AC0.createGain(),l=AC0.createOscillator(),lg=AC0.createGain();o.type='sine';o.frequency.value=55;o2.type='triangle';o2.frequency.value=82.5;g.gain.value=.03;l.frequency.value=.18;lg.gain.value=.014;l.connect(lg);lg.connect(g.gain);o.connect(g);o2.connect(g);g.connect(AC0.destination);o.start();o2.start();l.start();AMB={o,o2,l}}catch(e){}}
 /* world */
 function gen(){const sd0=Date.now()%9973;B.fill(0);let s=sd0+7;const rn=()=>(s=s*16807%2147483647)/2147483647;
  for(let x=0;x<W;x++)for(let z=0;z<D;z++){const hh=12+Math.round(Math.sin(x*.3)*1.5+Math.cos(z*.25)*1.5);for(let y=0;y<=hh;y++){let t=y==hh?1:y>hh-3?2:3;if(t==3){const r=rn();t=y==0?9:r<.06?4:r<.085?5:r<.11?7:r<.12?6:r<.128?8:3}B[ix(x,y,z)]=t}}
@@ -67,7 +69,7 @@ function A(k){if(st.ach[k])return;st.ach[k]=1;toast('🏆 Advancement: '+ACH[k])
 function toast(m){const e=document.createElement('div');e.textContent=m;$('toasts').appendChild(e);setTimeout(()=>e.remove(),3200)}
 let logs=[];function logL(m){logs.push(m);if(logs.length>4)logs.shift();$('log').innerHTML=logs.join('<br>')}
 function buy(t){const i=TY[t],a=i.a<0?(Math.random()*5|0):i.a;if(st.cash<.25){toast('Out of cash: open ☰ to refill or sell holdings');return false}st.cash-=.25;st.hold[a]+=.25/price[a]*(i.m||1);st.cost[a]+=.25;st.blocks++;if(st.blocks%4==1)logL('Bought $0.25 of '+AS[a][0]+' ('+i.n+') at '+f$(price[a]));return true}
-function breakB(x,y,z){const t=B[ix(x,y,z)];if(!t||t==9)return;if(!buy(t)){mining=false;return}B[ix(x,y,z)]=0;snd(t==8?90:300+Math.random()*80,.06);
+function breakB(x,y,z){const t=B[ix(x,y,z)];if(!t||t==9)return;if(!buy(t)){mining=false;return}B[ix(x,y,z)]=0;if(t==8){nz(.6,.35,500);snd(55,.5,'sawtooth',.12)}else if(t>=4&&t<=7){snd(660,.1,'sine',.07);setTimeout(()=>snd(1000,.14,'sine',.07),90)}else{nz(.08,.12,1800);snd(140+Math.random()*40,.06,'square',.04)}
  A('first');if(t==6)A('dia');if(t==8)A('boom');if(st.hold.every(h=>h>0))A('hot');
  if(t==8){let n=0;for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)for(let dz=-2;dz<=2;dz++){if(dx*dx+dy*dy+dz*dz>5)continue;const X=x+dx,Y=y+dy,Z=z+dz;if(X<0||Z<0||X>=W||Z>=D||Y<1||Y>=H)continue;const q=B[ix(X,Y,Z)];if(q&&q!=9){buy(q);B[ix(X,Y,Z)]=0;n++}}toast('💥 Boom! '+n+' blocks')}
  rebuild();hud()}
@@ -94,7 +96,7 @@ const mb=$('mb'),jb=$('jb');mb.addEventListener('pointerdown',e=>{e.preventDefau
 addEventListener('pointerup',()=>{mining=false;jump=false});addEventListener('pointercancel',()=>{mining=false;jump=false});addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.code=='Space')jump=true;if(e.code=='KeyF')mining=true});addEventListener('keyup',()=>{mining=false;jump=false});
 /* menus */
-function show(m){const o=$('ov');paused=true;o.style.display='flex';mining=false;stick=lk=null;let h='';
+function show(m){const o=$('ov');paused=true;ambient(0);o.style.display='flex';mining=false;stick=lk=null;let h='';
  const B2=(k,t)=>'<button data-m="'+k+'">'+t+'</button>';
  if(m=='start')h='<h1>Deep Mining<small>SILK &amp; STEEL · DEMO, PLAY MONEY</small></h1>'+B2('go','Start Mining')+B2('guide','Ore Guide')+B2('snd','Sound: '+(st.mute?'OFF':'ON'))+B2('map','Back to War Map');
  else if(m=='guide')h='<h1 style="font-size:20px">Ore Guide</h1><div class="row">Every block you break buys $0.25 of something.</div>'+GUIDE.map(g=>'<div class="row"><b>'+g[0]+'</b> → '+g[1]+'<br>'+g[2]+'</div>').join('')+B2('back','Done');
@@ -108,7 +110,7 @@ $('ov').addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.
  else if(k=='sall'){for(let i=0;i<5;i++){st.cash+=st.hold[i]*price[i];st.hold[i]=0;st.cost[i]=0}save();show('pf')}
  else if(k[0]=='s'&&k.length==2){const i=+k[1];st.cash+=st.hold[i]*price[i];st.hold[i]=0;st.cost[i]=0;save();show('pf')}
  hud()});
-function hide(){$('ov').style.display='none';paused=false;last=performance.now()}
+function hide(){$('ov').style.display='none';paused=false;last=performance.now();ambient(1)}
 $('menub').addEventListener('click',()=>{$('ov').dataset.from='menu';show('menu')});$('pfb').addEventListener('click',()=>show('pf'));
 gen();rebuild();hud();show('start');requestAnimationFrame(loop);
 </script></body></html>
